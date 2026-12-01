@@ -40,6 +40,7 @@
             z-index: 1000;
             display: flex;
             justify-content: center;
+            z-index: 100;
         }
 
         .period-switcher .ui-module {
@@ -274,19 +275,19 @@
      z-index:100;
 }
 
-/* Gallery  */
 .gallery-panel {
     position: absolute;
     height:calc(100% - 140px);
-    margin-top: -100px;
-    padding-top:120px;
+    /* margin-top: -100px;
+    padding-top:120px;  */
      padding-bottom:20px;
+     top: 140px;
     left: 30px;
     right: 30px;
-    bottom: 0px;
+    bottom: 50px;
     overflow-y: auto;
     min-height: 0;
-   
+   z-index: 1;
 }
 
 #gallery-content {
@@ -310,15 +311,6 @@
 .gallery-item-title {
     font-family: "Oswald", sans-serif;
     font-size: 15px;
-}
-
-.gallery-panel {
-    position: absolute;
-    top: 100px;
-    left: 30px;
-    right: 30px;
-    bottom: 50px;
-    overflow-y: auto;
 }
 
 #gallery-content {
@@ -373,3 +365,28 @@
         font-size: 14px;
     }
 }
+
+#left-pane > .ui-module-container {
+    z-index: 100;
+}
+#left-pane > .ui-module-container .ui-module {
+    pointer-events: auto;
+}
+
+#left-pane .ui-module-item {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+#left-placeholder {
+    z-index: 1;
+}
+
+.gallery-panel {
+    z-index: 1;
+}
+
+.period-switcher {
+    z-index: 100;
+}
+

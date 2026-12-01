@@ -95,6 +95,8 @@
             selected: '#c43a04'
         };
 
+        
+
         document.getElementById("venn-view").style.opacity = activeLeftView === 'venn' ? '1' : '0.6';
 
         async function init() {
@@ -747,9 +749,10 @@
             if (activeLeftView === 'venn') {
                 renderVenn();
             }
-            if (activeLeftView === 'gallery') {
+            else {
                 renderGallery();
             }
+
             moduleSwitcherLeft();
         }
 

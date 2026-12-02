@@ -433,9 +433,7 @@
             }
             // check image availability
             try {
-                const response = await fetch(
-                    `https://runes.dh.gu.se/api/image/?place=${encodeURIComponent(runeId)}`
-                );
+                const response = await fetch(`https://runes.dh.gu.se/api/image/?place=${encodeURIComponent(runeId)}`);
 
                 if (!response.ok) {
                     imageButton.style.display = 'none';
@@ -539,11 +537,25 @@
                 item.append(thumbnail, title);
 
                 item.addEventListener('click', () => {
-                    selectRunestone(stone);
+                    selectImage(stone);
                 });
 
                 container.appendChild(item);
             });
+        }
+        // routes to imageviewer 
+        async function selectImage(stone) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('q', stone.id);
+            window.history.pushState({}, '', url);
+            await updateViewerAvailability(stone.id);
+            document
+                .getElementById('main-content')
+                .classList.add('mobile-metadata-open');
+
+            document.getElementById('nav-bar').style.display = 'block';
+            //show the image viewer for the selected stone's image
+            changeRightViewer('images');
         }
     </script>
 </body>

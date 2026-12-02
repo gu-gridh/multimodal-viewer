@@ -364,42 +364,36 @@
         }
 
  async function selectRunestone(stone) {
-            const url = new URL(window.location.href);
-            url.searchParams.set('q', stone.id);
-            window.history.pushState({}, '', url);
-            //check what viewer
-            await updateViewerAvailability(stone.id);
-            changeRightViewer('metadata');
-            // show right pane on mobile
-            document
-                .getElementById('main-content')
-                .classList.add('mobile-metadata-open');
+    const url = new URL(window.location.href);
+    url.searchParams.set('q', stone.id);
+    window.history.pushState({}, '', url);
+    //check what viewer
+    await updateViewerAvailability(stone.id);
+    changeRightViewer('metadata');
+    // show right pane on mobile
+    document
+        .getElementById('main-content')
+        .classList.add('mobile-metadata-open');
 
-            //show the navigation bar
-            document.getElementById('nav-bar').style.display = 'block';
+    //show the navigation bar
+    document.getElementById('nav-bar').style.display = 'block';
+    // Restore each stone's normal color
+    d3.selectAll('.runestone').each(function () {
+        const group = d3.select(this);
 
-            // Restore each stone's normal color
-            d3.selectAll('.runestone').each(function () {
-                const group = d3.select(this);
-
-                const isUnknown =
-                    group.attr('data-unknown') === 'true';
-
-                group.select('rect')
-                    .attr(
-                        'fill',
-                        isUnknown
-                            ? STONE_COLORS.unknown
-                            : STONE_COLORS.normal
-                    );
+        const isUnknown = group.attr('data-unknown') === 'true';
+        group.select('rect').attr(
+            'fill',
+            isUnknown ? STONE_COLORS.unknown : STONE_COLORS.normal
+             );
             });
 
-            // Selected rune
-            d3.select(
-                `.runestone[data-id="${stone.id}"] rect`)
-                .on('click', function (event) {
-                    event.stopPropagation();
-                    selectRunestone(stone);
-                })
-                .attr('fill', STONE_COLORS.selected);
-        }
+        // Selected rune
+        d3.select(
+            `.runestone[data-id="${stone.id}"] rect`)
+            .on('click', function (event) {
+            event.stopPropagation();
+            selectRunestone(stone);
+        })
+        .attr('fill', STONE_COLORS.selected);
+}

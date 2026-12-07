@@ -12,7 +12,7 @@ PROJECT=shfa npm start <br>
 PROJECT=etruscan npm start <br>
 PROJECT=dubb npm start <br>
 PROJECT=munch npm start <br>
-PROJECT=munch-annotationless npm start <br>
+PROJECT=munch_annotationless npm start <br>
 PROJECT=runes npm start <br>
 PROJECT=forsviks npm start <br>
 

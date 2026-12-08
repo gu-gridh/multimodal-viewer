@@ -196,7 +196,7 @@ startPos is [yaw, pitch, horizontalFieldOfView]
                 pitch,
                 hfov,
                 northOffset: northOffset ?? 0,
-                compass: Number.isFinite(northOffset),
+                compass: Number.isFinite(northOffset) && northOffset !== 0,
                 multiRes: {
                     basePath: urlPublic.replace(/\/$/, ''),
                     path: '/%l/%s%y_%x',

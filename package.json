@@ -13,8 +13,6 @@
         "cheerio": "^1.0.0-rc.10",
         "dotenv": "^16.4.5",
         "express": "^4.17.1",
-        "i18next": "^23.10.0",
-        "i18next-http-middleware": "^3.5.0",
         "sharp": "^0.35.3"
     }
 }

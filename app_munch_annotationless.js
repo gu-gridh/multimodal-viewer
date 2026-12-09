@@ -4,7 +4,6 @@ const { load } = require('cheerio');
 const fs = require('node:fs');
 const path = require('node:path');
 const dotenv = require('dotenv');
-const { enableCoordinateTool } = require('./viewer/projects/munch/config');
 const { renderModule } = require('./scripts/render-module');
 const { imageDownloadData } = require('./scripts/image-download-config');
 const { registerIIIFDownload } = require('./scripts/iiif-download');
@@ -44,30 +43,21 @@ route('/viewer/modules/iiif/iiif.html', async (req, res) => {
   if (!title || !type) return res.status(400).send('Query parameter is missing or incorrect');
   if (!isPhoto && type !== 'topography') return res.status(400).send('Invalid type specified in query');
 
-  const [painting, images] = await Promise.all([
-    getPainting(title).catch(() => ({})),
-    results(`${imageApi}?panel=${encodeURIComponent(title)}`).catch(error => {
-      if (!isPhoto) throw error;
-      console.error('Could not load photo download metadata:', error.message);
-      return [];
-    })
-  ]);
+  const images = await results(`${imageApi}?panel=${encodeURIComponent(title)}`).catch(error => {
+    if (!isPhoto) throw error;
+    console.error('Could not load photo download metadata:', error.message);
+    return [];
+  });
   const selected = isPhoto
     ? [images.find(image => image.image_type === 'orthophoto' && /\/[^/]*Medium[^/]*$/i.test(image.file))]
     : images.filter(image => image.image_type === 'topographical').sort((a, b) => a.sort_order - b.sort_order);
   if (!selected.length) return res.status(404).send('No attached topography images found.');
 
-  const coordinateWidth = Number(painting.width) || 0;
-  const coordinateHeight = Number(painting.height) || 0;
   await renderModule(res, 'iiif', {
     tileSources: isPhoto ? photoTiles : selected.map(image => `${image.iiif_file}/info.json`),
     sequenceEnabled: selected.length > 1,
     disableAnnotations: true,
-    downloads: imageDownloadData(imageApi, selected),
-    coordinateWidth,
-    coordinateHeight,
-    coordinateUnit: 'cm',
-    coordinateToolEnabled: Boolean(enableCoordinateTool && coordinateWidth && coordinateHeight)
+    downloads: imageDownloadData(imageApi, selected)
   });
 });
 

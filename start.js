@@ -14,10 +14,7 @@ dotenv.config({ path: './.env.local' });
 const projectName = process.env.PROJECT || 'default';
 
 //path to the configuration file for the specified project
-const configFile = projectName === 'munch_annotationless'
-    ? 'munch/config.annotationless.js'
-    : path.join(projectName, 'config.js');
-const configPath = path.join(__dirname, 'viewer', 'projects', configFile);
+const configPath = path.join(__dirname, 'viewer', 'projects', projectName, 'config.js');
 
 let config;
 try {

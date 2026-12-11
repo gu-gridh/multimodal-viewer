@@ -21,5 +21,12 @@ Sophia: http://localhost:8095/viewer/?q=120-19c/orthophoto <br>
 SHFA: http://localhost:8097/viewer/?q=Tanum_1_1-2019_06_13/orthophoto <br>
 Etruscan: http://localhost:8094/viewer/?q=2683/image  <br>
 Munch: http://localhost:8098/viewer/?q=solen/photo <br>
-Runes: http://localhost:8099/viewer/?q=5 WIP <br>
+Runes: http://localhost:8099/viewer/?q=5 <br>
 Forsviks: http://localhost:8100/viewer/?q=1/pointcloud <br>
+
+## Munch authentication
+
+Enable authentication:
+```sh
+PROJECT=munch MUNCH_AUTH_ENABLED=true npm start
+```

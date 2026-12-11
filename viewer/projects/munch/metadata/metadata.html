@@ -30,14 +30,14 @@
                     <div class="metadata-item">Support: <span>PLACEHOLDER_SUPPORT</span></div>
                 </div>
             </div>
-            <a class="database-link" href="https://munch.dh.gu.se/admin/" target="_blank" rel="noopener">Database</a>
+            PLACEHOLDER_SESSION_CONTROL
         </header>
 
         <p class="metadata-copy">
             PLACEHOLDER_DESCRIPTION
         </p>
 
-        <section class="filtering" aria-labelledby="filtering-title">
+        <section class="filtering" aria-labelledby="filtering-title" data-annotation-only>
             <h2 id="filtering-title" class="widget-title-space">Filtering</h2>
             <div class="filter-box">
                 <div class="filter-group" data-filter-group="annotation_year">
@@ -70,16 +70,16 @@
             </div>
         </section>
 
-        <section class="document-list" id="document-list" aria-labelledby="document-list-title">
+        <section class="document-list" id="document-list" aria-labelledby="document-list-title" hidden>
             <h2 id="document-list-title" class="widget-title-space">Documents</h2>
             <div class="filter-box">
                 <div id="document-list-items"></div>
             </div>
         </section>
 
-        <div class="annotation-count-pill" id="annotation-count-pill"></div>
+        <div class="annotation-count-pill" id="annotation-count-pill" data-annotation-only></div>
 
-        <section class="annotation-detail" id="annotation-detail">
+        <section class="annotation-detail" id="annotation-detail" data-annotation-only>
             <h2 id="annotation-title" class="widget-title-space"></h2>
             <div class="filter-box">
                 <div class="annotation-detail-row">
@@ -108,6 +108,39 @@
     </div>
 
     <script>
+        const signInLink = document.getElementById('sign-in-link');
+        if (signInLink) {
+            const updateSignInLink = () => {
+                const { pathname, search, hash } = window.parent.location;
+                const loginUrl = new URL(signInLink.href);
+                loginUrl.searchParams.set('next', pathname + search + hash);
+                signInLink.href = loginUrl.href;
+            };
+
+            updateSignInLink();
+            signInLink.addEventListener('click', updateSignInLink);
+        }
+
+        document.getElementById('sign-out-button')?.addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            try {
+                const csrfToken = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] || '';
+                const response = await fetch('/admin/logout/', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'X-CSRFToken': decodeURIComponent(csrfToken) }
+                });
+                if (!response.ok) throw new Error(`Logout failed with status ${response.status}`);
+                window.parent.location.reload();
+            } catch (error) {
+                console.error(error);
+                button.disabled = false;
+                window.alert('Could not sign out. Please try again.');
+            }
+        });
+    </script>
+    <script>
         const filteringSection = document.querySelector('.filtering');
         const documentList = document.getElementById('document-list');
         const documentListItems = document.getElementById('document-list-items');
@@ -116,6 +149,8 @@
         const panelTitle = new URLSearchParams(window.location.search).get('q') || '';
         let totalAnnotationCount = null;
         let annotationCountRequestId = 0;
+        let annotationDetailRequestId = 0;
+        let documentRequest;
 
         function getText(value) {
             return value || '—';
@@ -147,7 +182,7 @@
             filteringSection.style.display = '';
             annotationCountPill.style.display = '';
             annotationDetail.style.display = 'none';
-            loadDocuments();
+            updateDocumentVisibility();
             loadAnnotationCount();
         }
 
@@ -166,22 +201,24 @@
         }
 
         async function loadAnnotationDetail(annotationId) {
+            const requestId = ++annotationDetailRequestId;
             if (!annotationId) {
                 showFilters();
                 return;
             }
 
+            let annotation;
             try {
                 const response = await fetch(`/viewer/modules/iiif/visual-annotation-detail?id=${encodeURIComponent(annotationId)}`);
-                const annotation = await response.json();
-
-                if (annotation) {
-                    showAnnotationDetail(annotation);
-                } else {
-                    showFilters();
-                }
+                if (response.ok) annotation = await response.json();
             } catch (error) {
                 console.error(error);
+            }
+
+            if (requestId !== annotationDetailRequestId) return;
+            if (annotation) {
+                showAnnotationDetail(annotation);
+            } else {
                 showFilters();
             }
         }
@@ -207,41 +244,43 @@
             }, '*');
         }
 
-        function renderDocuments(documents) {
-            documentList.hidden = documents.length === 0;
-            documentListItems.innerHTML = documents.length
-                ? documents.map((item) => `
-                    <a class="document-item" href="${item.file || '#'}" target="_blank" rel="noopener">
-                        <span class="document-icon"></span>
-                        <span>${getText(item.title)}</span>
-                    </a>
-                `).join('')
-                : '';
+        function updateDocumentVisibility() {
+            documentList.hidden = !documentListItems.childElementCount || annotationDetail?.style.display === 'block';
         }
 
         async function loadDocuments() {
-            if (!panelTitle || annotationDetail.style.display === 'block') {
-                return;
-            }
+            const year = getActiveAnnotationFilters().annotation_year || 'all';
+            if (!panelTitle || documentRequest?.year === year) return;
+            const request = { year };
+            documentRequest = request;
 
             try {
                 const url = new URL('/viewer/projects/munch/documents', window.location.origin);
-                const year = getActiveAnnotationFilters().annotation_year;
                 url.searchParams.set('q', panelTitle);
-
                 if (year !== 'all') {
                     url.searchParams.set('year', year);
                 }
 
-                renderDocuments(await fetch(url).then((response) => response.json()));
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`Could not load documents (${response.status})`);
+                const documents = await response.json();
+                if (request !== documentRequest) return;
+
+                documentListItems.innerHTML = documents.map((item) => `
+                    <a class="document-item" href="${item.file || '#'}" target="_blank" rel="noopener">
+                        <span class="document-icon"></span>
+                        <span>${getText(item.title)}</span>
+                    </a>
+                `).join('');
+                updateDocumentVisibility();
             } catch (error) {
                 console.error(error);
-                renderDocuments([]);
+                if (request === documentRequest) documentRequest = undefined;
             }
         }
 
         async function loadAnnotationCount() {
-            if (!panelTitle || annotationCountPill.style.display === 'none') {
+            if (!panelTitle || !annotationCountPill || annotationCountPill.style.display === 'none') {
                 return;
             }
 
@@ -289,7 +328,7 @@
         });
 
         window.addEventListener('message', function (event) {
-            if (event.data.type === 'annotationSelectionChange') {
+            if (annotationDetail && event.data.type === 'annotationSelectionChange') {
                 loadAnnotationDetail(event.data.value);
             }
         });

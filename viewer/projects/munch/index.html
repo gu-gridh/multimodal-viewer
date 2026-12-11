@@ -289,7 +289,7 @@
 
             iframe.src = src;
             moduleSwitcherLeft(buttonNum);
-            window.history.replaceState({}, '', newPath);
+            window.history.replaceState({}, '', newPath + hashFragment);
         }
 
         function changeRightViewer(viewerType) {

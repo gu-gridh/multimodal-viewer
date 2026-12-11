@@ -34,7 +34,7 @@ body {
 }
 
 .metadata-artist,
-.database-link,
+.session-control,
 .metadata-copy,
 .metadata,
 .filtering h2,
@@ -70,11 +70,10 @@ body {
     margin-left: 4px;
 }
 
-.database-link {
+.session-control {
     position: absolute;
     right: 36px;
     top: 36px;
-    color: #000 !important;
     display: inline-flex;
     font-size: clamp(1.1rem, 2vw, 2.1rem);
     font-weight: 600;
@@ -83,20 +82,15 @@ body {
     white-space: nowrap;
     border: 1px solid #000;
     border-radius: 3px;
+    background: transparent;
     color: #000;
     cursor: pointer;
     padding: 4px 8px;
 }
 
-.database-link:hover {
+.session-control:hover {
     color: grey;
     transform: scale(0.97);
-}
-
-a.database-link,
-a.database-link:link,
-a.database-link:visited {
-    color: #000 !important;
 }
 
 .metadata-copy {

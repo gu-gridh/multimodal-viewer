@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const axios = require('axios');
 const dotenv = require('dotenv');
+const { load } = require('cheerio');
 const app = express();
 app.use(require('./viewer-query'));
 require('./scripts/iiif-download').registerIIIFDownload(app, 'munch');
@@ -12,8 +13,11 @@ require('./scripts/iiif-download').registerIIIFDownload(app, 'munch');
 dotenv.config({ path: './.env.local' });
 
 const projectName = process.env.PROJECT || 'default';
+const munchAuthEnabled = process.env.MUNCH_AUTH_ENABLED === 'true';
+const munchApiOrigin = process.env.MUNCH_API_ORIGIN || 'https://munch.dh.gu.se';
+const sessionUrl = `${munchApiOrigin}/api/auth/me/`;
 const munchPhotoTileSource = 'https://data.dh.gu.se/munch/static/munch/iiif/SolenMedium-v3.dzi';
-const imageApiBaseUrl = 'https://munch.dh.gu.se/api/painting-images/';
+const imageApiBaseUrl = `${munchApiOrigin}/api/painting-images/`;
 const inscriptionAdminUrl = 'https://munch.dh.gu.se/admin/munch/visualannotation/add/';
 const apiCache = new Map();
 const apiCacheTtlMs = 60 * 1000;
@@ -27,6 +31,36 @@ try {
 } catch (error) {
   console.error(`failed to load config for project ${projectName}:`, error);
   process.exit(1);
+}
+
+app.get([
+  '/viewer/modules/iiif/iiif.html',
+  '/viewer/projects/munch/metadata/metadata.html',
+  '/viewer/projects/munch/footer.html'
+], async (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  if (!munchAuthEnabled) {
+    res.locals.showAnnotations = true;
+    return next();
+  }
+
+  const sessionCookie = req.get('Cookie')?.match(/(?:^|;\s*)(sessionid=[^;]+)/)?.[1];
+  if (!sessionCookie) return next();
+
+  const { data: user } = await axios.get(sessionUrl, {
+    headers: { Cookie: sessionCookie },
+    maxRedirects: 0,
+    timeout: 3000
+  }).catch(() => ({}));
+  res.locals.showAnnotations = (user?.signedIn ?? (user?.id != null && typeof user.username === 'string')) === true;
+  next();
+});
+
+function renderAnnotationUi(html, showAnnotations) {
+  if (showAnnotations) return html;
+  const $ = load(html);
+  $('[data-annotation-only]').remove();
+  return $.html();
 }
 
 async function getCachedApiJson(url) {
@@ -66,7 +100,7 @@ function getNextPageNumber(nextUrl) {
   }
 
   try {
-    const params = new URL(nextUrl, 'https://munch.dh.gu.se').searchParams;
+    const params = new URL(nextUrl, munchApiOrigin).searchParams;
     const offset = Number(params.get('offset'));
     const limit = Number(params.get('limit')) || annotationPageLimit;
     return Number.isFinite(offset)
@@ -89,25 +123,12 @@ app.get('/viewer/modules/iiif/iiif.html', async (req, res) => {
   try {
     const encodedQueryName = encodeURIComponent(queryName);
     const panelResponse = await axios
-      .get(`https://munch.dh.gu.se/api/panel/?title=${encodedQueryName}&depth=2`)
+      .get(`${munchApiOrigin}/api/panel/?title=${encodedQueryName}&depth=2`)
       .catch(() => ({ data: { results: [] } }));
     const painting = panelResponse.data.results[0] || {};
     const coordinateWidthCm = Number(painting.width) || 0;
     const coordinateHeightCm = Number(painting.height) || 0;
-    const annotationCanvasThreshold = Number(painting.interactive_annotations) || 150;
     const displayCoordinateTool = Boolean(config.enableCoordinateTool && coordinateWidthCm && coordinateHeightCm);
-
-    const annotationPath = `/viewer/modules/iiif/annotation?q=${encodedQueryName}`;
-    const annotationDownloadApi = `https://munch.dh.gu.se/api/annotation/?panel=${encodedQueryName}`;
-    const displayIIIFAnnotations = Boolean(config.enableIIIFAnnotations);
-    const pagedAnnotationLoadingEnabled = Boolean(config.enablePagedAnnotationLoading);
-    const displayAnnotationFocus = Boolean(config.enableAnnotationFocus);
-    const annotationTools = {
-      rectangle: Boolean(config.enableRectangleTool),
-      polygon: Boolean(config.enablePolygonTool),
-      line: Boolean(config.enableLineTool),
-      point: Boolean(config.enablePointTool)
-    };
 
     const imageApi = `${imageApiBaseUrl}?panel=${encodedQueryName}`;
     const imagesResponse = await axios.get(imageApi).catch(error => {
@@ -136,21 +157,30 @@ app.get('/viewer/modules/iiif/iiif.html', async (req, res) => {
       return res.status(400).send('Invalid type specified in query');
     }
 
+    const showAnnotations = res.locals.showAnnotations === true;
+    const annotationDownloadApi = showAnnotations ? `${munchApiOrigin}/api/annotation/?panel=${encodedQueryName}` : '';
     await renderModule(res, 'iiif', {
-      downloads: imageDownloadData(imageApiBaseUrl, selectedImages, annotationDownloadApi),
       tileSources,
-      annotationPath,
-      annotationEditorUrl: inscriptionAdminUrl,
-      displayInscriptions: displayIIIFAnnotations,
-      annotationTools,
-      pagedAnnotationLoading: pagedAnnotationLoadingEnabled,
-      annotationCanvasThreshold,
       sequenceEnabled,
+      downloads: imageDownloadData(imageApiBaseUrl, selectedImages, annotationDownloadApi),
       coordinateToolEnabled: displayCoordinateTool,
-      displayAnnotationFocus,
       coordinateWidth: coordinateWidthCm,
       coordinateHeight: coordinateHeightCm,
-      coordinateUnit: 'cm'
+      coordinateUnit: 'cm',
+      ...(showAnnotations && {
+        annotationPath: `/viewer/modules/iiif/annotation?q=${encodedQueryName}`,
+        annotationEditorUrl: inscriptionAdminUrl,
+        displayInscriptions: Boolean(config.enableIIIFAnnotations),
+        pagedAnnotationLoading: Boolean(config.enablePagedAnnotationLoading),
+        displayAnnotationFocus: Boolean(config.enableAnnotationFocus),
+        annotationCanvasThreshold: Number(painting.interactive_annotations) || 150,
+        annotationTools: {
+          rectangle: Boolean(config.enableRectangleTool),
+          polygon: Boolean(config.enablePolygonTool),
+          line: Boolean(config.enableLineTool),
+          point: Boolean(config.enablePointTool)
+        }
+      })
     });
   } catch (error) {
     console.error(error);
@@ -183,7 +213,7 @@ app.get('/viewer/modules/iiif/annotation', async (req, res) => {
       params.set('offset', String((page - 1) * annotationPageLimit));
     }
 
-    const annotationUrl = `https://munch.dh.gu.se/api/annotation/?${params.toString()}`;
+    const annotationUrl = `${munchApiOrigin}/api/annotation/?${params.toString()}`;
 
     if (req.query.count === '1') {
       const data = await getCachedApiJson(annotationUrl);
@@ -216,7 +246,7 @@ app.get('/viewer/modules/iiif/visual-annotation-detail', async (req, res) => {
   }
 
   try {
-    const { data } = await axios.get(`https://munch.dh.gu.se/api/visual-annotations/?id=${encodeURIComponent(id)}&depth=2`);
+    const { data } = await axios.get(`${munchApiOrigin}/api/visual-annotations/?id=${encodeURIComponent(id)}&depth=2`);
     res.json(data.results?.[0] || null);
   } catch (error) {
     console.error(error);
@@ -239,7 +269,7 @@ app.get('/viewer/projects/munch/documents', async (req, res) => {
       params.set('year', req.query.year);
     }
 
-    const { data } = await axios.get(`https://munch.dh.gu.se/api/documents/?${params.toString()}`);
+    const { data } = await axios.get(`${munchApiOrigin}/api/documents/?${params.toString()}`);
     res.json(data.results || []);
   } catch (error) {
     console.error(error);
@@ -257,7 +287,7 @@ app.get('/viewer/modules/mesh/mesh.html', async (req, res) => {
 
   try {
     const encodedQueryName = encodeURIComponent(queryName);
-    const { data } = await axios.get(`https://munch.dh.gu.se/api/meshes/?panel=${encodedQueryName}`);
+    const { data } = await axios.get(`${munchApiOrigin}/api/meshes/?panel=${encodedQueryName}`);
     const mesh = (data.results || []).find(item => item.published !== false) || {};
     const meshUrl = mesh.mesh_url;
 
@@ -325,13 +355,18 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
   const metadataPath = path.join(__dirname, 'viewer', 'projects', projectName, 'metadata', 'metadata.html');
 
   try {
-    const [htmlData, panel, categories, tags, years] = await Promise.all([
+    const showAnnotations = projectName !== 'munch' || res.locals.showAnnotations === true;
+    const sessionControl = showAnnotations
+      ? '<button class="session-control" id="sign-out-button" type="button">Sign out</button>'
+      : '<a class="session-control" id="sign-in-link" href="/admin/login/" target="_top">Sign in</a>';
+    const [htmlData, panel, ...filters] = await Promise.all([
       fs.promises.readFile(metadataPath, 'utf8'),
-      axios.get(`https://munch.dh.gu.se/api/panel/?title=${encodedQueryName}&depth=2`),
-      axios.get(`https://munch.dh.gu.se/api/annotation-categories/?panel=${encodedQueryName}`),
-      axios.get(`https://munch.dh.gu.se/api/tags/?panel=${encodedQueryName}`),
-      axios.get(`https://munch.dh.gu.se/api/years/?panel=${encodedQueryName}`)
+      axios.get(`${munchApiOrigin}/api/panel/?title=${encodedQueryName}&depth=2`),
+      ...(showAnnotations ? ['annotation-categories', 'tags', 'years'].map(filter =>
+        axios.get(`${munchApiOrigin}/api/${filter}/?panel=${encodedQueryName}`)
+      ) : [])
     ]);
+    const [categories = [], tags = [], years = []] = filters.map(response => response.data.results);
     const painting = panel.data.results[0] || {};
     const formatDimensions = (width, height) => {
       if (!width || !height) {
@@ -344,16 +379,17 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
     const dimensions = formatDimensions(painting.width, painting.height);
     const techniques = (painting.techniques || []).map(technique => technique.name).join(', ');
     const materials = (painting.materials || []).map(material => material.name).join(', ');
-    const yearFilters = years.data.results
+    const yearFilters = years
       .map(year => `<button class="filter-button" type="button" data-filter-value="${year.id}">${year.year}</button>`)
       .join('');
-    const categoryFilters = categories.data.results
+    const categoryFilters = categories
       .map(category => `<button class="filter-button" type="button" data-filter-value="${category.id}"><span class="filter-swatch" style="background-color: ${category.color};"></span>${category.name}</button>`)
       .join('');
-    const tagFilters = tags.data.results
+    const tagFilters = tags
       .map(tag => `<button class="filter-button" type="button" data-filter-value="${tag.id}">${tag.text}</button>`)
       .join('');
     const modifiedHtml = htmlData
+      .replace('PLACEHOLDER_SESSION_CONTROL', munchAuthEnabled ? sessionControl : '')
       .replace('PLACEHOLDER_TITLE', painting.title || '')
       .replace('PLACEHOLDER_ARTIST', artist)
       .replace('PLACEHOLDER_YEAR', painting.creation_year || '')
@@ -365,11 +401,18 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
       .replace('PLACEHOLDER_CATEGORY_FILTERS', categoryFilters)
       .replace('PLACEHOLDER_TAG_FILTERS', tagFilters);
 
-    res.send(modifiedHtml);
+    res.send(renderAnnotationUi(modifiedHtml, showAnnotations));
   } catch (error) {
     console.error(error);
     res.status(500).send('Internal Server Error');
   }
+});
+
+app.get('/viewer/projects/munch/footer.html', (req, res, next) => {
+  const footerPath = path.join(__dirname, 'viewer', 'projects', 'munch', 'footer.html');
+  fs.promises.readFile(footerPath, 'utf8')
+    .then(html => res.send(renderAnnotationUi(html, res.locals.showAnnotations)))
+    .catch(next);
 });
 
 app.use('/viewer/modules/mesh', express.static(path.join(__dirname, 'viewer', 'modules', 'mesh')));

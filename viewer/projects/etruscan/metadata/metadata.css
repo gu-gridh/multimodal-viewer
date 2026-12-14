@@ -238,7 +238,8 @@ body {
 
 .metadata-content,
 .metadata-description .label,
-.metadata-description p {
+.metadata-description p,
+.asset-description > div {
 	font-family: "Barlow Condensed", sans-serif !important;
 }
 
@@ -277,6 +278,24 @@ body {
 	text-align: left;
 	font-weight: 600;
 	width: 100%;
+}
+
+.asset-description {
+	margin-top: 20px;
+}
+
+.asset-description:has(> div:empty) {
+	display: none;
+}
+
+.asset-description > div:not(:has(p)) {
+	font-size: 0.95em;
+	font-weight: 400;
+	max-width: 500px;
+}
+
+.asset-description > div > :first-child {
+	margin-top: 0;
 }
 
 

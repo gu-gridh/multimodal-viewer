@@ -166,7 +166,6 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
           metadata.tomb?.[0]?.dataset?.short_name && metadata.tomb?.[0]?.name
             ? `${metadata.tomb?.[0]?.dataset?.short_name ?? ''} - ${metadata.tomb?.[0]?.name ?? ''}`
             : 'Unknown')
-          .replace(/PLACEHOLDER_DESCRIPTION/g, metadata.description ?? 'Unknown')
           .replace(/PLACEHOLDER_TOMB_DESCRIPTION/g, metadata.tomb?.[0]?.description ?? metadata.preview_image?.tomb?.description ?? '')
           .replace(/PLACEHOLDER_DATASET/g, metadata.dataset?.short_name ?? '')
 
@@ -191,7 +190,7 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
       } else if (viewerType === 'images') {
         modifiedHtml = htmlData.replace(/PLACEHOLDER_TITLE/g,
           metadata.tomb?.dataset?.short_name && metadata.tomb?.name
-            ? `${metadata.tomb?.dataset?.short_name ?? ''} ${metadata.tomb?.name ?? ''}`
+            ? `${metadata.tomb?.dataset?.short_name ?? ''} - ${metadata.tomb?.name ?? ''}`
             : 'Unknown')
           .replace(/PLACEHOLDER_TOMB_DESCRIPTION/g, metadata.tomb?.description ?? '')
           .replace(/PLACEHOLDER_TYPE/g, metadata.type_of_image?.[0]?.text ?? 'Unknown type')
@@ -202,6 +201,9 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
           .replace(/PLACEHOLDER_DATASET/g, metadata.dataset?.short_name ?? '');
       }
 
+      const description = metadata.description ?? (viewerType === 'images' ? '' : 'Unknown');
+      modifiedHtml = modifiedHtml.replace('PLACEHOLDER_DESCRIPTION', () => description.trim());
+
       //remove blocks with empty placeholders
       modifiedHtml = modifiedHtml.replace(/PLACEHOLDER_SOURCE_DOWNLOAD/g, metadata.url_source ? `href="${metadata.url_source}" target="_self"` : 'hidden')
         .replace(/<div[^>]*>\s*<div[^>]*>[^<]+:<\/div>\s*<\/div>/g, '')
@@ -211,8 +213,7 @@ app.get('/viewer/projects/:projectName/metadata/metadata.html', async (req, res)
         .replace(/<div[^>]*>\s*<div[^>]*>Points \(optimized\):<\/div>\s*<span[^>]*>PLACEHOLDER_POINTS_OPTIMIZED<\/span>\s*<\/div>/g, '')
         .replace(/<div[^>]*>\s*<div[^>]*>Points:<\/div>\s*<span[^>]*>PLACEHOLDER_POINTS_FULL<\/span>\s*<\/div>/g, '')
         .replace(/<div[^>]*>\s*<div[^>]*>Technique:<\/div>\s*<span[^>]*>PLACEHOLDER_TECHNIQUE<\/span>\s*<\/div>/g, '')
-        .replace(/<div[^>]*>\s*<div[^>]*>Polygons:<\/div>\s*<span[^>]*>PLACEHOLDER_POLYGONS<\/span>\s*<\/div>/g, '')
-        .replace(/<p[^>]*>PLACEHOLDER_DESCRIPTION<\/p>/g, '');
+        .replace(/<div[^>]*>\s*<div[^>]*>Polygons:<\/div>\s*<span[^>]*>PLACEHOLDER_POLYGONS<\/span>\s*<\/div>/g, '');
       res.send(modifiedHtml);
     });
   } catch (error) {

@@ -63,7 +63,7 @@
     -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
     -webkit-tap-highlight-color: transparent;
     opacity:0.0;
-    transition: all 0.5s ease-in-out;
+    transition: none;
     cursor:default;
 }
 
@@ -114,7 +114,15 @@
     border-color: grey;
     border-width:0.5px 0px 0px 0px;
     transform:scale(0.5);
-    transition: all 0.5s ease-in-out;
+    transition: none;
+}
+
+#guide[style*="opacity"] {
+    transition: opacity 0.5s ease-in-out;
+}
+
+#guide[style*="opacity"] #guide-instructions-tools {
+    transition: transform 0.5s ease-in-out;
 }
 
 .guide-instructions-item{

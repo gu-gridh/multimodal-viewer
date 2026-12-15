@@ -305,7 +305,7 @@ app.get('/viewer/modules/panorama/panorama.html', async (req, res) => {
 
     const initialScene = panoramas.find(panorama => panorama.id === String(requestedPanoramaId))?.id
       || panoramas[0].id;
-    await renderModule(res, 'panorama', { panoramas, initialScene });
+    await renderModule(res, 'panorama', { panoramas, initialScene, autoRotate: -2 });
   } catch (error) {
     console.error(error);
     res.status(500).send('Internal Server Error');

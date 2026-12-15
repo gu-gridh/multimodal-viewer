@@ -5,6 +5,7 @@ panoramas (array of { id, title, urlPublic, startPos })
 
 Optional: 
 initialScene (string)
+autoRotate (number, degrees per second)
 panorama.downloadUrl (string)
 panorama.northOffset (number | null)
 startPos is [yaw, pitch, horizontalFieldOfView]
@@ -213,6 +214,7 @@ startPos is [yaw, pitch, horizontalFieldOfView]
             default: { firstScene: panoramaConfig.initialScene || panoramas[0].id },
             scenes,
             autoLoad: true,
+            autoRotate: panoramaConfig.autoRotate ?? false,
             showFullscreenCtrl: false,
             showZoomCtrl: false
         });

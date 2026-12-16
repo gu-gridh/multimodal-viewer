@@ -399,8 +399,10 @@
 }
 
 function addHouse(svg, width, height) {
-    const size = 24;
+    const houseWidth = 18;
+    const houseHeight = 22;
     const padding = 22;
+    const size = Math.max(houseWidth, houseHeight);
 
     const x = width - padding - size / 2;
     const y = height - padding - size / 2;
@@ -412,11 +414,11 @@ function addHouse(svg, width, height) {
 
     group.append('path')
         .attr('d', `
-            M ${-size / 2},0
-            L 0,${-size / 2}
-            L ${size / 2},0
-            L ${size / 2},${size / 2}
-            L ${-size / 2},${size / 2}
+            M ${-houseWidth / 2},0
+            L 0,${-houseHeight / 2}
+            L ${houseWidth / 2},0
+            L ${houseWidth / 2},${houseHeight / 2}
+            L ${-houseWidth / 2},${houseHeight / 2}
             Z
         `)
         .attr('fill', STONE_COLORS.normal);

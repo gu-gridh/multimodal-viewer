@@ -390,3 +390,12 @@
     z-index: 100;
 }
 
+.house-marker {
+    cursor: pointer;
+    transition: opacity 0.2s;
+}
+
+.house-marker:hover {
+    opacity: 0.7;
+}
+

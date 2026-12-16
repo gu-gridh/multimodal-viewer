@@ -397,3 +397,27 @@
         })
         .attr('fill', STONE_COLORS.selected);
 }
+
+function addHouse(svg, width, height) {
+    const size = 24;
+    const padding = 22;
+
+    const x = width - padding - size / 2;
+    const y = height - padding - size / 2;
+
+    const group = svg.append('g')
+        .attr('class', 'house-marker')
+        .attr('transform', `translate(${x}, ${y})`)
+        .style('cursor', 'pointer');
+
+    group.append('path')
+        .attr('d', `
+            M ${-size / 2},0
+            L 0,${-size / 2}
+            L ${size / 2},0
+            L ${size / 2},${size / 2}
+            L ${-size / 2},${size / 2}
+            Z
+        `)
+        .attr('fill', STONE_COLORS.normal);
+}
